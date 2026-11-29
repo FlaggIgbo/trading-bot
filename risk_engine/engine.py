@@ -1611,8 +1611,9 @@ class TradeEngine:
             entry_timeout=self.strategy.entry_timeout,
         )
 
-        self.bet_markets.add(ticker)
-        self.open_contract_tickers.add(ticker)
+        if order_res and order_res.get("status") != "unfilled" and "error" not in order_res:
+            self.bet_markets.add(ticker)
+            self.open_contract_tickers.add(ticker)
 
         if resting_px is not None and order_res and isinstance(order_res, dict):
             order_res["resting_order"] = {

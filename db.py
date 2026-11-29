@@ -419,9 +419,9 @@ class Database:
         data["status"] = normalize_position_status(data.get("status"))
         return data
 
-    def _extract_cents(self, market, cents_key, dollars_key):
+    def _extract_cents(self, market, cents_key, dollars_key, default=50):
         # Helper to read integer cents or convert dollar string to cents.
-        # In Kalshi, <= 0 or >= 100 means there is no resting order on the book -> default to 50 cents.
+        # In Kalshi, <= 0 or >= 100 means there is no resting order on the book -> return default.
         cents = None
         if market.get(cents_key) is not None:
             cents = int(market[cents_key])
@@ -429,12 +429,12 @@ class Database:
             cents = int(round(float(market[dollars_key]) * 100))
 
         if cents is None or cents <= 0 or cents >= 100:
-            return 50
+            return default
         return cents
 
     def upsert_markets(self, markets, environment=None):
         # Insert or update fetched markets in SQLite for the target environment using enums.
-        # Keeps the initial opening yes_ask / no_ask instead of overwriting them on later polls.
+        # Updates yes_ask / no_ask with fresh valid (1-99c) quotes while ignoring 0/100 placeholders.
         env = normalize_environment(environment or self.environment)
         cursor = self.conn.cursor()
         for m in markets:
@@ -445,8 +445,10 @@ class Database:
             market_type = normalize_market_type(m.get("market_type", MarketType.BINARY))
             status = normalize_market_status(m.get("status", MarketStatus.OPEN))
             result = normalize_market_result(m.get("result", MarketResult.PENDING))
-            yes_ask = self._extract_cents(m, "yes_ask", "yes_ask_dollars")
-            no_ask = self._extract_cents(m, "no_ask", "no_ask_dollars")
+            live_yes_ask = self._extract_cents(m, "yes_ask", "yes_ask_dollars", default=None)
+            live_no_ask = self._extract_cents(m, "no_ask", "no_ask_dollars", default=None)
+            yes_ask = live_yes_ask if live_yes_ask is not None else 50
+            no_ask = live_no_ask if live_no_ask is not None else 50
             floor_strike = m.get("floor_strike")
             try:
                 floor_strike = float(floor_strike) if floor_strike is not None else None
@@ -468,8 +470,8 @@ class Database:
                     market_type = excluded.market_type,
                     status = excluded.status,
                     close_time = excluded.close_time,
-                    yes_ask = CASE WHEN markets.yes_ask <= 0 OR markets.yes_ask >= 100 THEN excluded.yes_ask ELSE markets.yes_ask END,
-                    no_ask = CASE WHEN markets.no_ask <= 0 OR markets.no_ask >= 100 THEN excluded.no_ask ELSE markets.no_ask END,
+                    yes_ask = COALESCE(?, markets.yes_ask),
+                    no_ask = COALESCE(?, markets.no_ask),
                     result = excluded.result,
                     floor_strike = COALESCE(excluded.floor_strike, markets.floor_strike),
                     expiration_value = COALESCE(excluded.expiration_value, markets.expiration_value)
@@ -486,6 +488,8 @@ class Database:
                     result.value,
                     floor_strike,
                     expiration_value,
+                    live_yes_ask,
+                    live_no_ask,
                 ),
             )
         self.conn.commit()

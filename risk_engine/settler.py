@@ -83,7 +83,7 @@ class Settler:
                         cost = float(s_info.get("yes_total_cost_dollars", 0.0)) + float(s_info.get("no_total_cost_dollars", 0.0)) + float(s_info.get("fee_cost", 0.0))
                         val = float(s_info.get("value", 0.0))
                         raw_rev = float(s_info.get("revenue") or 0.0)
-                        effective_payout = raw_rev if raw_rev > 0 else (val / 100.0)
+                        effective_payout = (raw_rev / 100.0) if raw_rev > 0 else (val / 100.0)
                         pnl_cents = int(round((effective_payout - cost) * 100))
                     except Exception:
                         pnl_cents = self.compute_pnl_cents(
@@ -163,7 +163,7 @@ class Settler:
                             c = float(s.get("yes_total_cost_dollars", 0.0)) + float(s.get("no_total_cost_dollars", 0.0)) + float(s.get("fee_cost", 0.0))
                             v = float(s.get("value", 0.0))
                             r = float(s.get("revenue") or 0.0)
-                            payout = r if r > 0 else (v / 100.0)
+                            payout = (r / 100.0) if r > 0 else (v / 100.0)
                             official_pnl = int(round((payout - c) * 100))
                             if db_pnl != official_pnl:
                                 cursor.execute("UPDATE positions SET pnl_cents = ? WHERE client_order_id = ?", (official_pnl, cid))

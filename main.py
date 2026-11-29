@@ -180,7 +180,8 @@ def main(
             )
 
             # 3. Trader: place 1-contract bet on each new 15-minute market and let it ride
-            orders = trader.trade()
+            # Pass live scanned markets directly so strategies see real-time bids/asks instead of stale DB rows
+            orders = trader.trade(markets=markets)
             analytics.track(
                 "orders_placed",
                 message=f"3. Trader: Placed {len(orders)} new orders.",

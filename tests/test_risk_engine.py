@@ -107,6 +107,69 @@ def test_settler_computes_pnl():
     db.close()
 
 
+def test_settler_live_revenue_cents_to_dollars():
+    """Kalshi /portfolio/settlements returns revenue in cents (e.g. 100 = $1.00) and costs in dollars."""
+    db = Database(":memory:")
+    db.insert_open_position("win_xrp", "KXXRP15M-TEST", "NO", 1, 50, "2026-10-31T10:00:00Z")
+    db.insert_open_position("win_sol", "KXSOL15M-TEST", "NO", 1, 43, "2026-10-31T10:00:00Z")
+    db.insert_open_position("lose_doge", "KXDOGE15M-TEST", "YES", 1, 59, "2026-10-31T10:00:00Z")
+
+    # Also seed a previously settled position with stale PnL to verify reconciliation path (section 4)
+    db.insert_open_position("reconcile_me", "KXXRP15M-REC", "NO", 1, 50, "2026-10-31T09:00:00Z")
+    db.settle_position("reconcile_me", pnl_cents=9950, result="no")
+
+    class MockLiveClient:
+        live_orders = True
+
+        def get_settlements(self):
+            return [
+                {
+                    "ticker": "KXXRP15M-TEST",
+                    "market_result": "no",
+                    "no_total_cost_dollars": "0.500000",
+                    "yes_total_cost_dollars": "0.000000",
+                    "fee_cost": "0.000000",
+                    "revenue": 100,
+                    "value": 0,
+                },
+                {
+                    "ticker": "KXSOL15M-TEST",
+                    "market_result": "no",
+                    "no_total_cost_dollars": "0.430000",
+                    "yes_total_cost_dollars": "0.000000",
+                    "fee_cost": "0.017200",
+                    "revenue": 100,
+                    "value": 0,
+                },
+                {
+                    "ticker": "KXDOGE15M-TEST",
+                    "market_result": "no",
+                    "no_total_cost_dollars": "0.000000",
+                    "yes_total_cost_dollars": "0.590000",
+                    "fee_cost": "0.017000",
+                    "revenue": 0,
+                    "value": 0,
+                },
+                {
+                    "ticker": "KXXRP15M-REC",
+                    "market_result": "no",
+                    "no_total_cost_dollars": "0.500000",
+                    "yes_total_cost_dollars": "0.000000",
+                    "fee_cost": "0.000000",
+                    "revenue": 100,
+                    "value": 0,
+                },
+            ]
+
+    Settler(client=MockLiveClient(), db=db).settle(now_iso="2026-11-01T00:00:00Z")
+    saved = {p["client_order_id"]: p for p in db.get_all_positions()}
+    assert saved["win_xrp"]["pnl_cents"] == 50
+    assert saved["win_sol"]["pnl_cents"] == 55
+    assert saved["lose_doge"]["pnl_cents"] == -61
+    assert saved["reconcile_me"]["pnl_cents"] == 50
+    db.close()
+
+
 def test_db_enums_and_environment_isolation(tmp_path):
     db_file = str(tmp_path / "state.db")
     demo_db = Database(db_file, environment=Environment.DEMO)

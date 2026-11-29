@@ -36,7 +36,7 @@ def test_scanner_upserts_only_binary_markets():
     ]
     db.upsert_markets(scanner.filter_markets(raw))
 
-    # Later poll with 0/100 should not overwrite opening yes_ask (45) or default 50c no_ask
+    # Later poll with 0/100 should not overwrite valid yes_ask (45) or default 50c no_ask
     db.upsert_markets([{"ticker": "KXBTC15M-1", "status": "open", "yes_ask": 100, "no_ask": 0}])
 
     saved = db.get_open_markets()
@@ -44,6 +44,12 @@ def test_scanner_upserts_only_binary_markets():
     assert saved[0]["ticker"] == "KXBTC15M-1"
     assert saved[0]["yes_ask"] == 45
     assert saved[0]["no_ask"] == 50
+
+    # Later poll with valid live quotes (1-99c) MUST update yes_ask / no_ask
+    db.upsert_markets([{"ticker": "KXBTC15M-1", "status": "open", "yes_ask": 35, "no_ask": 66}])
+    updated = db.get_open_markets()
+    assert updated[0]["yes_ask"] == 35
+    assert updated[0]["no_ask"] == 66
     db.close()
 
 
