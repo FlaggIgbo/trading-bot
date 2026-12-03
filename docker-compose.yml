@@ -1,13 +1,44 @@
-version: '3.8'
-
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: trading-bot-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: trading-bot-timescaledb
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: trading_bot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres_password
+    volumes:
+      - timescale_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d trading_bot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   minio:
     image: pgsty/silo:latest
     container_name: trading-bot-minio
     restart: unless-stopped
     ports:
-      - "9000:9000"   # MinIO S3 API Endpoint
-      - "9001:9001"   # MinIO Web Console UI
+      - "9000:9000"
+      - "9001:9001"
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
@@ -28,30 +59,20 @@ services:
     entrypoint: >
       /bin/sh -c "
       /usr/bin/mc alias set localminio http://minio:9000 minioadmin minioadmin;
-      /usr/bin/mc mb localminio/trading-bot-logs-dev --ignore-existing;
-      /usr/bin/mc anonymous set download localminio/trading-bot-logs-dev;
+      /usr/bin/mc mb localminio/backtest-reports --ignore-existing;
       exit 0;
       "
 
-  clickhouse:
-    image: clickhouse/clickhouse-server:latest
-    container_name: trading-bot-clickhouse
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: trading-bot-prometheus
     restart: unless-stopped
     ports:
-      - "8123:8123"   # ClickHouse HTTP Client Interface
-      - "9004:9000"   # ClickHouse Native Protocol (mapped to 9004 to prevent conflict with MinIO port 9000)
-    environment:
-      CLICKHOUSE_DB: default
-      CLICKHOUSE_USER: default
-      CLICKHOUSE_PASSWORD: clickhouse123
-      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
-    ulimits:
-      nofile:
-        soft: 262144
-        hard: 262144
+      - "9090:9090"
     volumes:
-      - clickhouse_data:/var/lib/clickhouse
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
 
 volumes:
+  redis_data:
+  timescale_data:
   minio_data:
-  clickhouse_data:
