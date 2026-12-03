@@ -15,11 +15,12 @@ Cron / Scheduler ──▶ backtest_service ────────────
                     PDF Report ──▶ Cloudflare R2 / MinIO
 ```
 
-All services expose Prometheus metrics via `prometheus-client` on ports `8001`–`8004`.
+- **Telemetry**: All services expose Prometheus metrics via `prometheus-client` (`8001`–`8004`), scraped by Prometheus on `:9090`.
+- **Architecture Decisions**: See [`docs/adr/README.md`](./docs/adr/README.md).
 
 ## Quick Start
 
-1. Start Redis, TimescaleDB, MinIO, and Prometheus:
+1. Start Redis, TimescaleDB (`localhost:5433`), MinIO (`localhost:9000` / console `9001`), and Prometheus (`localhost:9090`):
    ```bash
    docker compose up -d
    ```

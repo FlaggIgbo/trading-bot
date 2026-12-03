@@ -7,7 +7,7 @@ This directory documents key architectural, risk-management, and algorithmic des
 | Number | Date | Title | Status |
 |--------|------|-------|--------|
 | [0001](./0001-record-architecture-decisions.md) | 2026-11-24 | Record Architecture Decisions | Accepted |
-| *0002* | *YYYY-MM-DD* | *[Proposed Decision Title]* | *Proposed* |
+| [0002](./0002-websocket-redis-streams-timescaledb-architecture.md) | 2026-12-02 | WebSocket Ingestion, Redis Streams + DLQ, TimescaleDB, Prometheus, and Scheduled PDF Backtesting | Accepted |
 
 ## ADR Lifecycle
 
